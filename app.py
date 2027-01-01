@@ -25,6 +25,10 @@ def now(): return time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
 def dumps(v): return json.dumps(v,ensure_ascii=False,separators=(',',':'))
 def normalized(s):
     return ''.join(c for c in unicodedata.normalize('NFKD',str(s).casefold().replace('ł','l')) if not unicodedata.combining(c))
+class ClosingConnection(sqlite3.Connection):
+    def __exit__(self, *args):
+        try: return super().__exit__(*args)
+        finally: self.close()
 class Store:
     def __init__(self, path):
         self.path=Path(path); self.path.mkdir(parents=True,exist_ok=True)
@@ -38,7 +42,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,kind TEXT,record_id INTEGER,action TEXT,timestamp TEXT,before TEXT,after TEXT);
             CREATE TABLE IF NOT EXISTS import_log(digest TEXT PRIMARY KEY, format TEXT, timestamp TEXT);''')
     def connect(self):
-        c=sqlite3.connect(self.db,timeout=10); c.row_factory=sqlite3.Row; return c
+        c=sqlite3.connect(self.db,timeout=10,factory=ClosingConnection); c.row_factory=sqlite3.Row; return c
     def unpack(self,row):
         if row is None: return None
         return dict(json.loads(row['payload']),id=row['id'],revision=row['revision'],updated=row['updated'])
@@ -207,7 +211,7 @@ class Store:
         with self.lock:
             tmp=self.path/('backup-'+uuid.uuid4().hex+'.sqlite')
             try:
-                with self.connect() as source,sqlite3.connect(tmp) as target: source.backup(target)
+                with self.connect() as source,sqlite3.connect(tmp,factory=ClosingConnection) as target: source.backup(target)
                 out=io.BytesIO()
                 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
                     z.write(tmp,'rodovid.sqlite3')

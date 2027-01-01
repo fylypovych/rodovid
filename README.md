@@ -16,7 +16,7 @@ python app.py --data ./data
 - Джерело — книга/справа з DGS, архівною сигнатурою, конфесією, роками і прямим посиланням. Журнал ділянок кадрів фіксує діапазон, ціль, статус і примітку. Негативний пошук стосується конкретної цілі, а не всіх записів на кадрі.
 - Знахідки: дата/кадр/рядок, точне посилання, прикріплений скріншот, транскрипція, переклад, зв'язок з особою/сім'єю та статус достовірності. Прикріплюються лише корисні зображення.
 - GEDCOM: попередній перегляд імпорту, без автоматичного злиття осіб; експорт GEDCOM 5.5.1 UTF-8 з посиланнями на джерела. Повний ZIP-експорт додатково зберігає БД, вкладення, журнал, оригінальний GEDCOM імпорту і зміни.
-- Синхронізація з наявною локальною генеалогічною системою — **окремий адаптер на основі її фактичної схеми**. Не вважаємо інтеграцію готовою до тестування на резервній копії реальних даних. Прямі зміни в сторонньому канонічному сховищі заборонені до цього тесту.
+- Синхронізація з наявною локальною генеалогічною системою — окремий опціональний адаптер; див. розділ нижче. Не вважаємо інтеграцію готовою до тестування на резервній копії реальних даних. Прямі зміни в сторонньому канонічному сховищі заборонені до цього тесту.
 - API JSON для локальних агентів: `/api/persons`, `/api/families`, `/api/sources`, `/api/reviews`, `/api/evidence`, `/api/search?q=...`, `/api/history`, `/api/backup`. Запис із перевіркою ревізій та журналом.
 
 ## Межі реалізації
@@ -33,4 +33,51 @@ python app.py --data ./data
 
 ### Перевірка релізу
 
-`python -m unittest discover -s tests -v` — створює тимчасові бази, не залишає жодних заповнених даних у репозиторії. Перша версія пройшла HTTP перевірки CRUD, валідації, вкладень та імпорту/експорту. [GitHub Actions](https://github.com/fylypovych/rodovid/actions/runs/53062343906) підтвердив п’ять модульних перевірок і наскрізний Chromium-тест створення/редагування карток, джерела, журналу кадрів і дерева. Інтеграцію з наявною локальною базою ще не перевірено.
+`python -m unittest discover -s tests -v` — створює тимчасові бази, не залишає жодних заповнених даних у репозиторії. Перша версія пройшла HTTP перевірки CRUD, валідації, вкладень та імпорту/експорту. [GitHub Actions](https://github.com/fylypovych/rodovid/actions/runs/53062343906) підтвердив п’ять модульних перевірок і наскрізний Chromium-тест створення/редагування карток, джерела, журналу кадрів і дерева. Адаптер синхронізації перевірено на окремій копії канонічного проєкту з нативною валідацією та перебудовою індексу.
+
+
+## Local canonical-card synchronization (opt-in)
+
+The optional adapter is local-only. It requires the absolute path of a marked
+genealogy project and a separate, initially empty Rodovid data directory.
+It uses the native application's installed Python environment to validate
+staged canonical cards before publishing any card changes.
+
+```sh
+python nysh_sync.py --project "/path/to/new-project" --data "/path/to/rodovid-data" --nysh-python "/path/to/native/python"
+python nysh_sync.py --project "/path/to/new-project" --data "/path/to/rodovid-data" --nysh-python "/path/to/native/python" --watch --interval 5
+```
+
+- The first run imports canonical people, families, sources, fact citations and
+  structured Evidence/Review blocks in source notes. It refuses to guess identity
+  matches against a populated Rodovid database. Source metadata is initially
+  projected into the source form; original notes remain intact.
+- Names, aliases (additions), sex, person notes, family relationships and source
+  title/reference/URL/notes synchronize in both directions. Source and person
+  notes retain their original content. Native fact values (dates, places,
+  occupation, etc.) cannot be changed through this adapter: correct them with
+  their citations in the canonical editor first, then sync. A concurrent change
+  to the same field on both sides stops the process for review.
+- Native citations and structured review/evidence blocks are append-only snapshots
+  for convenience. They remain intact in the original cards; new Rodovid
+  evidence/reviews and non-mapped fields are retained in a local
+  `notes/rodovid_sync_records.json` sidecar and in Rodovid. They are **not**
+  converted into native canonical citations. Attachment files remain in Rodovid's
+  attachments directory. Existing hypothesis cards and their status are not
+  modified and are not represented as native Rodovid cards.
+- No automatic deletion or merging of identities. Unknown references, deletion
+  of mapped cards, or changing the paired project path causes a conflict. New
+  Rodovid people default to private when added to canon. Native validation and
+  index regeneration run only when canonical cards change.
+- Before a change, the adapter writes a versioned ZIP in `sync-backups/` with
+  the prior database and canonical card bytes, plus a pending journal. On a
+  detected error it attempts to restore only the bytes it wrote. A stale
+  `nysh-sync.lock` or `nysh-sync.pending` means inspect backups and the running
+  process before retrying; do not blindly delete them. Keep these private, and
+  back up the attachments directory separately. Monitor the process output:
+  a conflict exits with code 2 and a diagnostic message; it never silently
+  picks one conflicting value.
+- All database and source material must remain local/private. Do not copy
+  canonical cards or sidecars into a public source-code repository.
+
+Run the unit tests using `python -m unittest discover -s tests -v`.
