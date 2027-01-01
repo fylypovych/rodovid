@@ -20,15 +20,15 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 @media(min-width:1051px){.tree-person-panel{position:sticky;top:118px;max-height:calc(100vh - 135px);overflow:auto}}
 @media(max-width:1050px){.tree-workspace.has-panel{grid-template-columns:minmax(0,1fr)}.tree-person-panel{grid-row:1}}
 /* Dedicated, scrollable person-centric genealogy diagram. */
-#pedigree{width:min(1260px,96vw);max-width:96vw;height:min(890px,94vh);max-height:94vh;background:#f7f5eb}
-#pedigree[open]{display:flex;flex-direction:column}
-#pedigree .dialog-top{flex:none;padding:17px 24px}
-#pedigree .dialog-top p{margin-top:4px}
+#pedigree{width:100%;min-width:0;background:#f7f5eb;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;scroll-margin-top:115px}
+
+#pedigree .pedigree-top{flex:none;padding:17px 24px;background:white;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+#pedigree .pedigree-top p{margin-top:4px}
 .pedigree-controls,.pedigree-footer{flex:none;display:flex;align-items:center;gap:12px;padding:13px 24px;background:white;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pedigree-controls label{font-weight:600}
 .pedigree-controls select{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--ink);background:white}
 .pedigree-footer{border-top:1px solid var(--line);border-bottom:none;justify-content:flex-end}
-#pedigree-scroll{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(circle,#d2cec0 1px,transparent 1px) #f7f5eb;background-size:22px 22px}
+#pedigree-scroll{height:clamp(380px,65vh,800px);min-width:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(circle,#d2cec0 1px,transparent 1px) #f7f5eb;background-size:22px 22px}
 #pedigree-chart{display:flex;flex-direction:column;align-items:center;width:max-content;min-width:100%;padding:24px;gap:0}
 .pedigree-section-label{background:#e5e9dd;color:#4c6157;text-transform:uppercase;letter-spacing:1.6px;font-size:12px;border-radius:20px;padding:5px 16px;margin:12px 0}
 .pedigree-groups,.pedigree-members{display:flex;justify-content:center;align-items:flex-end;gap:18px}
@@ -55,7 +55,7 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .pedigree-descendant>.pedigree-groups:before,.pedigree-center:before{bottom:100%}
 .pedigree-empty,.pedigree-limit{font-size:12px;color:var(--muted);text-align:center;background:#fdfbf4;border:1px solid #ddd7bf;border-radius:8px;padding:8px 12px}
 .pedigree-button{border-color:#9bb7a4;color:var(--green)}
-@media(max-width:850px){#pedigree{width:96vw;height:94vh}#pedigree-chart{padding:16px}.pedigree-controls,.pedigree-footer,#pedigree .dialog-top{padding:10px 12px}.pedigree-tile{width:145px}.pedigree-central{width:205px}}
+@media(max-width:850px){#pedigree{scroll-margin-top:150px}#pedigree-scroll{height:clamp(300px,60vh,650px)}#pedigree-chart{padding:16px}.pedigree-controls,.pedigree-footer,#pedigree .pedigree-top{padding:10px 12px}.pedigree-tile{width:145px}.pedigree-central{width:205px}}
 /* A dedicated icon sits on every person card, next to (never inside) its main button. */
 .pedigree-icon{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;padding:5px;border:1px solid #aec5b3;border-radius:8px;color:var(--green);background:#f8fbf6;cursor:pointer}
 .pedigree-icon svg{display:block;width:24px;height:24px;pointer-events:none}
@@ -73,3 +73,4 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .stylized-tree-card>.pedigree-tile{padding-right:40px;padding-left:9px}
 .stylized-tree-card>.pedigree-central{padding-right:40px;padding-left:15px}
 @media(max-width:850px){.genealogy-card-wrap>.tree-node{padding-right:42px}.stylized-tree-card>.pedigree-tile{padding-right:32px}.stylized-tree-card>.pedigree-icon{width:26px;height:26px;right:5px;top:5px;padding:3px}.stylized-tree-card>.pedigree-icon svg{width:18px;height:18px}}
+.pedigree-tile.inspected{outline:2px solid var(--green);outline-offset:3px}.pedigree-workspace .tree-person-panel{scroll-margin-top:115px}.pedigree-workspace .tree-person-panel[hidden]{display:none}

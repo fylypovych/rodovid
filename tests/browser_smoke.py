@@ -108,8 +108,9 @@ def main():
                 assert regular_node.locator('button').count()==0
                 regular_icon.focus()
                 page.keyboard.press('Enter')
-                chart=page.get_by_role('dialog',name='Стилізований родовід')
+                chart=page.get_by_role('region',name='Стилізований родовід')
                 chart.wait_for()
+                assert page.locator('main #pedigree').count()==1 and page.locator('dialog[open]').count()==0
                 assert chart.locator('#pedigree-root').get_attribute('data-person-id')==str(root['id'])
                 assert not panel.is_visible()
                 grand_icon=chart.locator('.pedigree-icon[data-pedigree-for="%s"]'%grand['id'])
@@ -122,7 +123,7 @@ def main():
                 assert regular_node.get_attribute('data-person-id')==str(root['id'])
                 regular_node.click()
                 panel.get_by_role('button',name='Стилізований родовід').click()
-                chart=page.get_by_role('dialog',name='Стилізований родовід')
+                chart=page.get_by_role('region',name='Стилізований родовід')
                 chart.wait_for()
                 for record in [root,grand,parent,partner,child,grandchild]:
                     assert chart.locator('.pedigree-tile[data-person-id="%s"]'%record['id']).count()==1
@@ -137,7 +138,7 @@ def main():
                 assert not chart.is_visible() and panel.is_visible()
                 panel.get_by_role('button',name='Стилізований родовід').click()
                 chart.locator('.pedigree-tile[data-person-id="%s"]'%grand['id']).click()
-                assert not chart.is_visible()
+                assert chart.is_visible()
                 panel.get_by_role('heading',name=grand['name'],exact=True).wait_for()
                 page.get_by_role('button',name='Особи',exact=True).click()
                 ordinary_card=page.locator('.card').filter(has=page.get_by_role('heading',name=root['name'],exact=True))
