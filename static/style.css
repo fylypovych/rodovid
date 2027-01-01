@@ -19,3 +19,40 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .tree-person-panel .card{margin-top:10px;padding:12px}
 @media(min-width:1051px){.tree-person-panel{position:sticky;top:118px;max-height:calc(100vh - 135px);overflow:auto}}
 @media(max-width:1050px){.tree-workspace.has-panel{grid-template-columns:minmax(0,1fr)}.tree-person-panel{grid-row:1}}
+/* Dedicated, scrollable person-centric genealogy diagram. */
+#pedigree{width:min(1260px,96vw);max-width:96vw;height:min(890px,94vh);max-height:94vh;background:#f7f5eb}
+#pedigree[open]{display:flex;flex-direction:column}
+#pedigree .dialog-top{flex:none;padding:17px 24px}
+#pedigree .dialog-top p{margin-top:4px}
+.pedigree-controls,.pedigree-footer{flex:none;display:flex;align-items:center;gap:12px;padding:13px 24px;background:white;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pedigree-controls label{font-weight:600}
+.pedigree-controls select{border:1px solid var(--line);border-radius:8px;padding:6px 12px;color:var(--ink);background:white}
+.pedigree-footer{border-top:1px solid var(--line);border-bottom:none;justify-content:flex-end}
+#pedigree-scroll{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(circle,#d2cec0 1px,transparent 1px) #f7f5eb;background-size:22px 22px}
+#pedigree-chart{display:flex;flex-direction:column;align-items:center;width:max-content;min-width:100%;padding:24px;gap:0}
+.pedigree-section-label{background:#e5e9dd;color:#4c6157;text-transform:uppercase;letter-spacing:1.6px;font-size:12px;border-radius:20px;padding:5px 16px;margin:12px 0}
+.pedigree-groups,.pedigree-members{display:flex;justify-content:center;align-items:flex-end;gap:18px}
+.pedigree-descendants,.pedigree-descendants .pedigree-members{align-items:flex-start}
+.pedigree-family,.pedigree-branch{display:flex;flex-direction:column;align-items:center;position:relative;min-width:0}
+.pedigree-family{padding:10px;border:1px solid #b5c5b7;background:#eff3eaee;border-radius:12px;gap:12px}
+.pedigree-family-caption{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;color:#51665a;font-size:12px;font-weight:600;max-width:220px}
+.pedigree-family-caption .tag{margin:0}
+.pedigree-marriage{flex-basis:100%;text-align:center;font-weight:400}
+.pedigree-members{gap:16px;justify-content:flex-start}
+.pedigree-tile{background:white;border:1px solid #aebfb4;border-radius:12px;width:180px;padding:13px;box-shadow:0 3px 12px #172e3215;display:flex;flex-direction:column;align-items:center;color:var(--ink);text-align:center;gap:5px;overflow-wrap:anywhere;white-space:normal;position:relative}
+.pedigree-tile:hover,.pedigree-tile:focus-visible{border-color:var(--green);outline:2px solid var(--green);outline-offset:3px}
+.pedigree-role,.pedigree-dates{font-size:11px;color:var(--muted);line-height:1.4}
+.pedigree-tile strong{font:650 16px/1.35 Georgia,serif}
+.pedigree-tile .tag{margin:4px 0 0}
+.pedigree-central{width:240px;padding:20px;background:#1a5446;color:white;border:3px solid #afc5a5;box-shadow:0 5px 20px #173a3740}
+.pedigree-central strong{font-size:22px}
+.pedigree-central .pedigree-role,.pedigree-central .pedigree-dates{color:#d9ece2}
+.pedigree-center{position:relative;display:grid;place-items:center;margin:24px 0 8px}
+.pedigree-ancestor>.pedigree-groups,.pedigree-descendant>.pedigree-groups{position:relative;margin:0 0 24px}
+.pedigree-descendant>.pedigree-groups{margin:24px 0 0}
+.pedigree-ancestor>.pedigree-groups:after,.pedigree-descendant>.pedigree-groups:before,.pedigree-center:before{content:'';position:absolute;left:50%;width:2px;height:24px;background:#8aa291}
+.pedigree-ancestor>.pedigree-groups:after{top:100%}
+.pedigree-descendant>.pedigree-groups:before,.pedigree-center:before{bottom:100%}
+.pedigree-empty,.pedigree-limit{font-size:12px;color:var(--muted);text-align:center;background:#fdfbf4;border:1px solid #ddd7bf;border-radius:8px;padding:8px 12px}
+.pedigree-button{border-color:#9bb7a4;color:var(--green)}
+@media(max-width:850px){#pedigree{width:96vw;height:94vh}#pedigree-chart{padding:16px}.pedigree-controls,.pedigree-footer,#pedigree .dialog-top{padding:10px 12px}.pedigree-tile{width:145px}.pedigree-central{width:205px}}

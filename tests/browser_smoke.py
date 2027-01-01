@@ -86,6 +86,53 @@ def main():
                 panel.wait_for()
                 assert page.locator('.tree-focus').is_visible()
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                # Person-centric chart: generated records only, isolated from the real tree.
+                page.set_viewport_size({'width':1366,'height':768})
+                def post(kind, value):
+                    res=page.request.post(url+'/api/'+kind,data=value)
+                    assert res.ok,res.text()
+                    return res.json()
+                root=page.request.get(url+'/api/all').json()['persons'][0]
+                grand,parent,partner,child,grandchild=[post('persons',{'name':uuid.uuid4().hex,'status':'confirmed'}) for _ in range(5)]
+                for f in [
+                    {'partner1':grand['id'],'children':[parent['id']]},
+                    {'partner1':parent['id'],'children':[root['id']]},
+                    {'partner1':root['id'],'partner2':partner['id'],'children':[child['id']]},
+                    {'partner1':child['id'],'children':[grandchild['id']]},
+                ]: post('families',{**f,'status':'confirmed'})
+                page.reload()
+                page.locator('.tree-node.focus').wait_for()
+                page.locator('.tree-node.focus').click()
+                panel.get_by_role('button',name='Стилізований родовід').click()
+                chart=page.get_by_role('dialog',name='Стилізований родовід')
+                chart.wait_for()
+                for record in [root,grand,parent,partner,child,grandchild]:
+                    assert chart.locator('.pedigree-tile[data-person-id="%s"]'%record['id']).count()==1
+                assert chart.locator('#pedigree-root').get_attribute('data-person-id')==str(root['id'])
+                assert chart.locator('.pedigree-parents .pedigree-tile').count()==2
+                assert chart.locator('.pedigree-descendants .pedigree-tile').count()==3
+                chart.locator('#pedigree-depth').select_option('1')
+                assert chart.locator('.pedigree-tile[data-person-id="%s"]'%grand['id']).count()==0
+                assert chart.locator('.pedigree-tile[data-person-id="%s"]'%grandchild['id']).count()==0
+                chart.locator('#pedigree-depth').select_option('3')
+                page.keyboard.press('Escape')
+                assert not chart.is_visible() and panel.is_visible()
+                panel.get_by_role('button',name='Стилізований родовід').click()
+                chart.locator('.pedigree-tile[data-person-id="%s"]'%grand['id']).click()
+                assert not chart.is_visible()
+                panel.get_by_role('heading',name=grand['name'],exact=True).wait_for()
+                page.get_by_role('button',name='Особи',exact=True).click()
+                ordinary_card=page.locator('.card').filter(has=page.get_by_role('heading',name=root['name'],exact=True))
+                ordinary_card.get_by_role('button',name='Стилізований родовід').click()
+                chart.wait_for()
+                chart.get_by_role('button',name='Повернутися до картки').click()
+                assert not chart.is_visible() and ordinary_card.is_visible()
+                page.set_viewport_size({'width':390,'height':844})
+                ordinary_card.get_by_role('button',name='Стилізований родовід').click()
+                chart.wait_for()
+                assert chart.bounding_box()['width']<=390
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                chart.get_by_role('button',name='Закрити родовід').click()
                 assert not errors,errors
                 browser.close()
         finally:
