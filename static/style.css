@@ -56,3 +56,20 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .pedigree-empty,.pedigree-limit{font-size:12px;color:var(--muted);text-align:center;background:#fdfbf4;border:1px solid #ddd7bf;border-radius:8px;padding:8px 12px}
 .pedigree-button{border-color:#9bb7a4;color:var(--green)}
 @media(max-width:850px){#pedigree{width:96vw;height:94vh}#pedigree-chart{padding:16px}.pedigree-controls,.pedigree-footer,#pedigree .dialog-top{padding:10px 12px}.pedigree-tile{width:145px}.pedigree-central{width:205px}}
+/* A dedicated icon sits on every person card, next to (never inside) its main button. */
+.pedigree-icon{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;padding:5px;border:1px solid #aec5b3;border-radius:8px;color:var(--green);background:#f8fbf6;cursor:pointer}
+.pedigree-icon svg{display:block;width:24px;height:24px;pointer-events:none}
+.pedigree-icon:hover,.pedigree-icon:focus-visible{background:#e2efe5;outline:2px solid var(--green);outline-offset:2px}
+.genealogy-card-wrap{position:relative;max-width:100%;min-width:0}
+.genealogy-card-wrap>.pedigree-icon,.person-card>.pedigree-icon{position:absolute;z-index:1;right:9px;top:9px;margin:0}
+.genealogy-card-wrap>.tree-node,.genealogy-card-wrap>.pedigree-tile{padding-right:46px}
+.genealogy-card-wrap>.tree-node{display:block;max-width:100%}
+.person-card{position:relative}
+.person-card>h3{padding-right:34px}
+.tree-panel-top>.pedigree-icon{margin-left:auto}
+.tree-panel-top h3{min-width:0}
+.stylized-tree-card>.pedigree-icon{right:7px;top:7px;width:30px;height:30px;padding:4px}
+.stylized-tree-card>.pedigree-icon svg{width:21px;height:21px}
+.stylized-tree-card>.pedigree-tile{padding-right:40px;padding-left:9px}
+.stylized-tree-card>.pedigree-central{padding-right:40px;padding-left:15px}
+@media(max-width:850px){.genealogy-card-wrap>.tree-node{padding-right:42px}.stylized-tree-card>.pedigree-tile{padding-right:32px}.stylized-tree-card>.pedigree-icon{width:26px;height:26px;right:5px;top:5px;padding:3px}.stylized-tree-card>.pedigree-icon svg{width:18px;height:18px}}
