@@ -74,3 +74,19 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .stylized-tree-card>.pedigree-central{padding-right:40px;padding-left:15px}
 @media(max-width:850px){.genealogy-card-wrap>.tree-node{padding-right:42px}.stylized-tree-card>.pedigree-tile{padding-right:32px}.stylized-tree-card>.pedigree-icon{width:26px;height:26px;right:5px;top:5px;padding:3px}.stylized-tree-card>.pedigree-icon svg{width:18px;height:18px}}
 .pedigree-tile.inspected{outline:2px solid var(--green);outline-offset:3px}.pedigree-workspace .tree-person-panel{scroll-margin-top:115px}.pedigree-workspace .tree-person-panel[hidden]{display:none}
+
+/* Default chart controls and record-specific verification badges. */
+#pedigree [hidden]{display:none!important}
+#pedigree-person{max-width:min(350px,100%);min-width:0}
+#pedigree-actions{width:100%;margin-top:3px}
+#pedigree-actions button{padding:7px 12px}
+.verification-badge{border:1px solid currentColor;cursor:pointer;text-align:left}
+.verification-badge:hover,.verification-badge:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.genealogy-card-wrap.has-verification>.pedigree-tile{padding-bottom:38px;min-height:110px}
+.card-verification{position:absolute;bottom:5px;left:8px;right:8px;margin:0;width:calc(100% - 16px);text-align:center;white-space:normal;overflow-wrap:anywhere}
+#verification{width:min(720px,94vw);max-height:92vh}
+#verification-body{padding:18px 24px;display:grid;gap:12px}
+.verification-item{background:#f9faf7;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.verification-item h3,.verification-item p{margin-bottom:8px}
+.verification-item .verification-notes{white-space:pre-wrap}
+.verification-item .secondary{display:inline-block;margin:8px 8px 0 0;text-decoration:none}

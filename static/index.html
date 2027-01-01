@@ -6,15 +6,19 @@
 </nav><div class="aside-note">Документальні факти та гіпотези зберігаються окремо.<br>Дані не надсилаються в інтернет.</div></aside>
 <main><div id="status" role="status" aria-live="polite"></div><section id="metrics" class="metrics"></section><div id="content"></div></main></div>
 <dialog id="editor"><form id="form"><div class="dialog-top"><h2 id="editor-title"></h2><button type="button" class="quiet" id="close" aria-label="Закрити">×</button></div><div id="fields"></div><div id="edit-error" role="alert"></div><div class="dialog-actions"><button type="button" id="undo" class="secondary">Відновити попередні дані</button><button type="button" id="cancel" class="secondary">Скасувати</button><button type="submit" class="primary">Зберегти</button></div></form></dialog>
-<template id="pedigree-template"><section id="pedigree" aria-labelledby="pedigree-title">
+<dialog id="verification" aria-labelledby="verification-title">
+  <div class="dialog-top"><h2 id="verification-title">Потребує перевірки</h2><button type="button" class="quiet" id="verification-close" aria-label="Закрити перелік перевірки">×</button></div>
+  <div id="verification-body"></div>
+  <div class="dialog-actions"><button type="button" id="verification-back" class="secondary">Закрити</button></div>
+</dialog><template id="pedigree-template"><section id="pedigree" aria-labelledby="pedigree-title">
   <div class="pedigree-top">
     <div><h2 id="pedigree-title">Стилізований родовід</h2><p id="pedigree-subtitle" class="subtle"></p></div>
     <button type="button" class="secondary" id="pedigree-close" aria-label="Закрити родовід">← Назад</button>
   </div>
-  <div class="pedigree-controls">
+  <div class="pedigree-controls"><label for="pedigree-person">Особа</label><select id="pedigree-person" aria-label="Особа в центрі дерева"></select>
     <label for="pedigree-depth">Поколінь</label>
     <select id="pedigree-depth"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
-    <span class="subtle">Натисніть на особу, щоб відкрити її картку.</span>
+    <span class="subtle">Натисніть на особу, щоб відкрити її картку.</span><div id="pedigree-actions" class="links"></div>
   </div>
   <div id="pedigree-scroll" tabindex="0" aria-label="Графічний родовід"><div id="pedigree-chart"></div></div>
   <div class="pedigree-footer"><button type="button" id="pedigree-back" class="secondary">Повернутися до картки</button></div>

@@ -46,8 +46,59 @@ function pedigreeIcon(id){
 }
 function iconCard(node,id,kind=''){
  const wrap=el('div','genealogy-card-wrap '+kind);wrap.append(node,pedigreeIcon(id));return wrap;
-}function personCard(p){let c=card(p.name,[p.birth,p.death].filter(Boolean).join(' — '));c.classList.add('person-card');c.prepend(tag(p.status));c.append(pedigreeIcon(p.id));if(p.aliases.length)c.append(el('p','',p.aliases.join(' · ')));if(p.birth_place||p.house)c.append(el('p','', [p.birth_place,p.house].filter(Boolean).join(' · ')));let a=el('div','links');a.append(button('Редагувати',()=>edit('persons',p)),button('У дереві',()=>{focus=p.id;navigate('tree')}),button('+ Доказ',()=>edit('evidence',{person_id:p.id})));c.append(a);return c}
-function evidenceCard(e){let c=card(e.title,[source(e.source_id)?.title,e.frame?'кадр '+e.frame:'',e.locator,e.person_id?pn(e.person_id):'',e.family_id&&family(e.family_id)?fn(family(e.family_id)):''].filter(Boolean).join(' · '));c.prepend(tag(e.status));if(e.transcription)c.append(el('p','',e.transcription));if(e.translation)c.append(el('p','',e.translation));let thumbs=el('div','thumbs');for(let f of e.attachments||[]){let a=link(f.endsWith('.pdf')?'PDF':'','/attachments/'+f);if(!f.endsWith('.pdf')){let img=el('img');img.src='/attachments/'+f;img.alt='Скріншот джерела';a.append(img)}thumbs.append(a)}c.append(thumbs);let a=el('div','links');a.append(button('Редагувати',()=>edit('evidence',e)));if(e.url)a.append(link('Запис ↗',e.url,'secondary'));c.append(a);return c}
+}function needsVerification(status){return ['uncertain','hypothesis','recheck','unavailable','unreviewed'].includes(status)}
+function verificationTag(kind,record){
+ if(!needsVerification(record.status))return tag(record.status);
+ const b=button(statusNames[record.status]||record.status,e=>{e.stopPropagation();openVerification(kind,record.id)},'tag verification-badge '+record.status);
+ b.title='Перелік відомостей, які потребують перевірки';b.setAttribute('aria-haspopup','dialog');return b;
+}
+function openVerification(kind,id){
+ const record=data[kind]?.find(x=>x.id===id);if(!record)return;
+ const title=kind==='persons'?record.name:kind==='families'?fn(record):kind==='reviews'?(source(record.source_id)?.title||'Кадри'):(record.title||'Запис');
+ $('#verification-title').textContent='Потребує перевірки — '+title;
+ const body=$('#verification-body');body.replaceChildren();
+ body.append(el('p','subtle','Показано лише наявні позначки та записи, без автоматичних припущень.'));
+ const items=[];
+ function item(k,r){
+   const entry=el('article','verification-item'),heading=k==='evidence'?(r.field||r.title||'Знахідка'):k==='families'?fn(r):k==='reviews'?'Кадри '+r.start+'–'+r.end:'Картка особи';
+   entry.append(el('h3','',heading),tag(r.status));
+   if(k==='evidence'){
+     if(r.field&&r.title)entry.append(el('p','',r.title));
+     const s=source(r.source_id),locator=[s?.title,r.frame?'кадр '+r.frame:'',r.locator].filter(Boolean).join(' · ');
+     if(locator)entry.append(el('p','subtle',locator));
+     const excerpt=r.notes||r.transcription||r.translation;if(excerpt)entry.append(el('p','verification-notes',excerpt));
+     if(r.url||s?.url)entry.append(link('Джерело ↗',r.url||s.url,'secondary'));
+     if(!r.field&&!r.notes&&!r.transcription&&!r.translation)entry.append(el('p','subtle','Конкретне поле або причина сумніву не зазначені.'));
+   }else if(k==='families'){
+     const details=[r.marriage,r.marriage_place,r.children?.length?'Діти: '+r.children.map(pn).join(', '):''].filter(Boolean).join(' · ');if(details)entry.append(el('p','subtle',details));
+     if(r.notes)entry.append(el('p','verification-notes',r.notes));else entry.append(el('p','subtle','Причина сумніву щодо родинного зв’язку не зазначена.'));
+   }else if(k==='reviews'){
+     if(r.target)entry.append(el('p','','Ціль: '+r.target));
+     if(r.notes)entry.append(el('p','verification-notes',r.notes));
+     if(r.url||source(r.source_id)?.url)entry.append(link('Джерело ↗',r.url||source(r.source_id).url,'secondary'));
+     if(!r.target&&!r.notes)entry.append(el('p','subtle','Конкретна причина не зазначена.'));
+   }else if(r.notes){entry.append(el('p','subtle','Примітки картки (не означає, що кожне поле непідтверджене):'),el('p','verification-notes',r.notes))}
+   entry.append(button('Редагувати запис',()=>{$('#verification').close();edit(k,r)}));
+   items.push(entry);
+ }
+ if(kind==='persons'){
+   const families=data.families.filter(f=>f.partner1===id||f.partner2===id||(f.children||[]).includes(id));
+   const familyIds=new Set(families.map(f=>f.id));
+   if(record.notes)item(kind,record);
+   for(const f of families)if(needsVerification(f.status))item('families',f);
+   for(const e of data.evidence)if(needsVerification(e.status)&&(e.person_id===id||familyIds.has(e.family_id)))item('evidence',e);
+ }else{
+   item(kind,record);
+   if(kind==='families')for(const e of data.evidence)if(e.family_id===id&&needsVerification(e.status))item('evidence',e);
+ }
+ if(!items.length)body.append(empty('Конкретні причини не зафіксовано','Є статус «'+(statusNames[record.status]||record.status)+'», але немає приміток, гіпотез або непідтверджених прив’язаних доказів, які пояснюють, що саме треба перевірити.',button('Редагувати картку',()=>{$('#verification').close();edit(kind,record)})));
+ else body.append(...items);
+ $('#verification').showModal();
+}
+$('#verification-close').addEventListener('click',()=>$('#verification').close());
+$('#verification-back').addEventListener('click',()=>$('#verification').close());
+function personCard(p){let c=card(p.name,[p.birth,p.death].filter(Boolean).join(' — '));c.classList.add('person-card');c.prepend(verificationTag('persons',p));c.append(pedigreeIcon(p.id));if(p.aliases.length)c.append(el('p','',p.aliases.join(' · ')));if(p.birth_place||p.house)c.append(el('p','', [p.birth_place,p.house].filter(Boolean).join(' · ')));let a=el('div','links');a.append(button('Редагувати',()=>edit('persons',p)),button('У дереві',()=>{focus=p.id;navigate('tree')}),button('+ Доказ',()=>edit('evidence',{person_id:p.id})));c.append(a);return c}
+function evidenceCard(e){let c=card(e.title,[source(e.source_id)?.title,e.frame?'кадр '+e.frame:'',e.locator,e.person_id?pn(e.person_id):'',e.family_id&&family(e.family_id)?fn(family(e.family_id)):''].filter(Boolean).join(' · '));c.prepend(verificationTag('evidence',e));if(e.transcription)c.append(el('p','',e.transcription));if(e.translation)c.append(el('p','',e.translation));let thumbs=el('div','thumbs');for(let f of e.attachments||[]){let a=link(f.endsWith('.pdf')?'PDF':'','/attachments/'+f);if(!f.endsWith('.pdf')){let img=el('img');img.src='/attachments/'+f;img.alt='Скріншот джерела';a.append(img)}thumbs.append(a)}c.append(thumbs);let a=el('div','links');a.append(button('Редагувати',()=>edit('evidence',e)));if(e.url)a.append(link('Запис ↗',e.url,'secondary'));c.append(a);return c}
 function listCards(kind,make){let root=el('div','cards');let items=data[kind].filter(match);if(!items.length)return empty('Немає записів',query?'Змініть запит або додайте запис.':'Додайте перший запис у цьому розділі.',button('+ Додати',()=>edit(kind),'primary'));items.forEach(p=>root.append(make(p)));return root}
 function table(headers,rows){let wrap=el('div','tablewrap'),t=el('table'),h=el('thead'),r=el('tr');headers.forEach(x=>r.append(el('th','',x)));h.append(r);t.append(h);let b=el('tbody');rows.forEach(row=>{let tr=el('tr');row.forEach(x=>{let td=el('td');td.append(x instanceof Node?x:document.createTextNode(String(x??'')));tr.append(td)});b.append(tr)});t.append(b);wrap.append(t);return wrap}
 function treeNode(p,selected=false){const n=el('button','tree-node'+(selected?' focus':''));n.type='button';n.append(tag(p.status),el('strong','',p.name),el('small','',[p.birth,p.death].filter(Boolean).join(' — ')||'Дати не встановлені'));n.dataset.personId=p.id;n.setAttribute('aria-controls','tree-person-panel');n.setAttribute('aria-expanded',String(treeDetail===p.id));n.addEventListener('click',()=>{treeDetail=p.id;drawTreePanel();if(matchMedia('(max-width:1050px)').matches)document.getElementById("tree-person-panel")?.scrollIntoView({block:'start'})});return iconCard(n,p.id,'regular-tree-card')}
@@ -67,7 +118,7 @@ function drawTreePanel(){
  });
  panel.replaceChildren();if(!p)return;
  const top=el('div','tree-panel-top'),title=el('h3','',p.name),dismiss=button('×',closeTreePanel,'quiet');
- dismiss.setAttribute('aria-label','Закрити картку особи');top.append(title,pedigreeIcon(p.id),dismiss);panel.append(top,tag(p.status));
+ dismiss.setAttribute('aria-label','Закрити картку особи');top.append(title,pedigreeIcon(p.id),dismiss);panel.append(top,verificationTag('persons',p));
  const facts=el('dl','tree-facts');
  const fields=[['raw_name','Ім’я GEDCOM'],['aliases','Варіанти імені'],['birth','Народження'],['birth_place','Місце народження'],['death','Смерть'],['death_place','Місце смерті'],['house','Будинок / адреса'],['occupation','Фах'],['notes','Примітки']];
  for(const [key,label] of fields){const value=Array.isArray(p[key])?p[key].join(' · '):p[key];if(value)facts.append(el('dt','',label),el('dd','',value))}
@@ -80,9 +131,9 @@ function drawTreePanel(){
  if(proofs.length)proofs.forEach(e=>panel.append(evidenceCard(e)));else panel.append(el('p','subtle','Докази ще не додано.'));
 }
 document.addEventListener('keydown',e=>{
- if(e.key!=='Escape'||$('#editor').open)return;
+ if(e.key!=='Escape'||$('#editor').open||$('#verification').open)return;
  if(tab==='tree'&&treeDetail!==null){e.preventDefault();closeTreePanel()}
- else if(pedigreeRoot!==null){e.preventDefault();closePedigree()}
+ else if(pedigreeRoot!==null&&pedigreeReturn){e.preventDefault();closePedigree()}
 });
 let pedigreeRoot=null,pedigreeReturn=null,pedigreeDepth=3;
 function openPedigree(id){
@@ -92,14 +143,14 @@ function openPedigree(id){
    tab='tree';query='';$('#query').value='';sourceFilter=null;reviewPending=false;
    document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.tab==='tree'));
  }
- pedigreeRoot=id;treeDetail=null;pedigreeDepth=3;render();
+ pedigreeRoot=id;focus=id;treeDetail=null;render();
  $('#pedigree-title')?.focus({preventScroll:true});
  $('#pedigree')?.scrollIntoView({block:'start'});
 }
 function closePedigree(){
  const previous=pedigreeReturn;
  pedigreeRoot=null;pedigreeReturn=null;
- if(!previous){navigate('tree');return}
+ if(!previous){render();return}
  ({tab,focus,treeDetail,query,reviewPending,sourceFilter}=previous);
  $('#query').value=query;
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('selected',b.dataset.tab===tab));
@@ -110,11 +161,15 @@ function closePedigree(){
  });
 }
 function pedigreeView(root){
- if(!person(pedigreeRoot)){closePedigree();return}
+ if(!person(pedigreeRoot)){treeView(root);return}
  const workspace=el('div','tree-workspace pedigree-workspace'),panel=el('section','tree-person-panel');
  panel.id='tree-person-panel';panel.setAttribute('aria-label','Картка особи');panel.hidden=true;
  workspace.append($('#pedigree-template').content.cloneNode(true),panel);root.append(workspace);
  $('#pedigree-title').tabIndex=-1;
+ const back=$('#pedigree-close'),footer=$('#pedigree-back').parentElement;back.hidden=!pedigreeReturn;footer.hidden=!pedigreeReturn;
+ const pick=$('#pedigree-person');for(const p of data.persons){const o=el('option','',p.name+(p.birth?' · '+p.birth:''));o.value=p.id;o.selected=p.id===pedigreeRoot;pick.append(o)}
+ pick.addEventListener('change',()=>openPedigree(Number(pick.value)));
+ $('#pedigree-actions').append(button('+ Особа',()=>edit('persons'),'primary'),button('+ Родина',()=>edit('families',{partner1:pedigreeRoot})),button('+ Доказ',()=>edit('evidence',{person_id:pedigreeRoot})));
  $('#pedigree-depth').value=String(pedigreeDepth);
  $('#pedigree-close').addEventListener('click',closePedigree);
  $('#pedigree-back').addEventListener('click',closePedigree);
@@ -148,11 +203,11 @@ function openPedigreePerson(id){
    if(central)n.id='pedigree-root';
    n.setAttribute('aria-label',relative.name+' — '+role);
    n.append(el('small','pedigree-role',role),el('strong','',relative.name),el('span','pedigree-dates',[relative.birth,relative.death].filter(Boolean).join(' — ')||'Дати не встановлені'),tag(relative.status));
-   n.addEventListener('click',()=>openPedigreePerson(id));return iconCard(n,id,'stylized-tree-card');
+   n.addEventListener('click',()=>openPedigreePerson(id));const wrap=iconCard(n,id,'stylized-tree-card');if(needsVerification(relative.status)){n.querySelector('.tag')?.remove();wrap.classList.add('has-verification');const badge=verificationTag('persons',relative);badge.classList.add('card-verification');wrap.append(badge)}return wrap;
  }
  function familyCaption(f,type){
    const cap=el('div','pedigree-family-caption');
-   cap.append(el('span','',type),tag(f.status));
+   cap.append(el('span','',type),verificationTag('families',f));
    if(type==='Родина'&&(f.marriage||f.marriage_place))cap.append(el('span','pedigree-marriage',[f.marriage,f.marriage_place].filter(Boolean).join(' · ')));
    return cap;
  }
@@ -220,8 +275,8 @@ function treeView(root){root.append(head('Родинне дерево','Нати
 function transferView(root){root.append(head('Імпорт / експорт','Порожня база. Файли залишаються на вашому комп’ютері.'));let grid=el('div','transfer'),a=el('div','card'),b=el('div','card');a.append(el('h3','','Імпорт'),el('p','','GEDCOM (.ged) або CSV (.csv, кома, UTF-8). Перед імпортом перегляньте кількість записів і можливі дублікати.'));let input=el('input');input.type='file';input.accept='.ged,.gedcom,.csv';a.append(input);let preview=el('div');a.append(preview);
  input.addEventListener('change',async()=>{try{let f=input.files[0];if(!f)return;let format=f.name.toLowerCase().endsWith('.csv')?'csv':'gedcom';let text=await f.text();let res=await api('/api/import/preview','POST',{data:text,format});pendingImport={data:text,format,digest:res.digest};preview.replaceChildren();preview.append(el('p','',Object.entries(res.counts).map(([k,v])=>(labels[k]||k)+': '+v).join(' · ')));let dup=res.possible_duplicates.length;if(dup)preview.append(el('p','','Можливі дублікати: '+res.possible_duplicates.map(x=>x.name).join(', ')));if(res.warnings.length)preview.append(el('p','',res.warnings.join('; ')));else preview.append(button(dup?'Імпортувати окремими записами':'Підтвердити імпорт',async()=>{try{if(dup&&!window.confirm('Створити окремі картки без автоматичного злиття?'))return;await api('/api/import/apply','POST',{...pendingImport,allow_duplicates:!!dup});pendingImport=null;await refresh();notify('Імпорт збережено.')}catch(e){notify(e.message)}},'primary'))}catch(e){preview.textContent=e.message}});
  b.append(el('h3','','Експорт'),el('p','','GEDCOM — для інших генеалогічних програм. CSV — табличні дані. ZIP — повна резервна копія з журналами й оригінальними файлами.'));let links=el('div','links');for(let [label,path] of [['GEDCOM 5.5.1','/api/export/gedcom'],['CSV UTF-8','/api/export/csv'],['Повна копія ZIP','/api/backup']]){let l=link(label,path,'secondary');l.removeAttribute('target');links.append(l)}b.append(links);grid.append(a,b);root.append(grid)}
-function render(){metrics();let root=$('#content');root.replaceChildren();if(pedigreeRoot!==null)return pedigreeView(root);if(tab==='tree'&&query){root.append(head('Результати пошуку','Збіги в усіх колекціях.'));for(let k of Object.keys(data)){let rows=data[k].filter(match);if(!rows.length)continue;root.append(el('h3','',labels[k]));let cards=el('div','cards');rows.slice(0,200).forEach(x=>cards.append(k==='persons'?personCard(x):k==='sources'?sourceCard(x):k==='evidence'?evidenceCard(x):card(k==='families'?fn(x):source(x.source_id)?.title||'Кадри',k==='reviews'?`${x.start}–${x.end} · ${statusNames[x.status]}`:x.marriage,()=>edit(k,x))));root.append(cards)}return}
- if(tab==='tree')return treeView(root);
+function render(){metrics();let root=$('#content');root.replaceChildren();if(tab==='tree'&&query){root.append(head('Результати пошуку','Збіги в усіх колекціях.'));for(let k of Object.keys(data)){let rows=data[k].filter(match);if(!rows.length)continue;root.append(el('h3','',labels[k]));let cards=el('div','cards');rows.slice(0,200).forEach(x=>cards.append(k==='persons'?personCard(x):k==='sources'?sourceCard(x):k==='evidence'?evidenceCard(x):card(k==='families'?fn(x):source(x.source_id)?.title||'Кадри',k==='reviews'?`${x.start}–${x.end} · ${statusNames[x.status]}`:x.marriage,()=>edit(k,x))));root.append(cards)}return}
+ if(tab==='tree'){pedigreeRoot=focus;if(!person(focus))return treeView(root);return pedigreeView(root)}
  if(tab==='transfer')return transferView(root);
  if(tab==='history'){root.append(head('Історія','Останні 200 змін, зокрема попередній стан.'));api('/api/history').then(h=>{if(tab!=='history')return;root.append(h.length?table(['Час','Колекція','ID','Дія','Запис'],h.map(x=>[x.timestamp,labels[x.kind],x.record_id,x.action,button('Переглянути',()=>{let rec=data[x.kind].find(v=>v.id===x.record_id);if(rec)edit(x.kind,rec)})])):empty('Історія порожня','Зміни з’являться після збереження.'))});return}
  let subtitles={persons:'Оригінальні імена, варіанти, події та документи.',families:'Шлюби й батьківські зв’язки.',sources:'Архівні справи, посилання та покриття перегляду.',reviews:'Кадри, результати та прогалини; негативний пошук лише за заданою ціллю.',evidence:'Скан, транскрипція, переклад та оцінка достовірності.'};
@@ -229,8 +284,8 @@ function render(){metrics();let root=$('#content');root.replaceChildren();if(ped
  if(tab==='persons')root.append(listCards(tab,personCard));
  if(tab==='sources')root.append(listCards(tab,sourceCard));
  if(tab==='evidence')root.append(listCards(tab,evidenceCard));
- if(tab==='families')root.append(listCards(tab,f=>{let c=card(fn(f),[f.marriage,f.marriage_place].filter(Boolean).join(' · '),()=>edit('families',f));c.prepend(tag(f.status));c.append(el('p','','Діти: '+(f.children.map(pn).join(', ')||'—')));return c}));
- if(tab==='reviews'){if(reviewPending){let filter=el('div','toolbar');filter.append(tag('recheck'),el('span','subtle','Лише кадри на ручну перевірку або недоступні'),button('Усі кадри',()=>navigate('reviews')));root.append(filter)}let items=data.reviews.filter(r=>match(r)&&(!reviewPending||needsReview(r)));root.append(items.length?table(['Джерело','Кадри','Стан','Ціль / примітка','Дія'],items.map(r=>[source(r.source_id)?.title||'—',r.start+'–'+r.end,tag(r.status),[r.target,r.notes].filter(Boolean).join(' · '),(()=>{let a=el('div','links');a.append(button('Редагувати',()=>edit('reviews',r)));if(r.url)a.append(link('Кадр ↗',r.url,'secondary'));return a})()])):empty(reviewPending?'Немає кадрів на перевірку':'Журнал порожній',reviewPending?'Усі поточні діапазони опрацьовано.':'Позначте перший діапазон кадрів.'))}
+ if(tab==='families')root.append(listCards(tab,f=>{let c=card(fn(f),[f.marriage,f.marriage_place].filter(Boolean).join(' · '),()=>edit('families',f));c.prepend(verificationTag('families',f));c.append(el('p','','Діти: '+(f.children.map(pn).join(', ')||'—')));return c}));
+ if(tab==='reviews'){if(reviewPending){let filter=el('div','toolbar');filter.append(tag('recheck'),el('span','subtle','Лише кадри на ручну перевірку або недоступні'),button('Усі кадри',()=>navigate('reviews')));root.append(filter)}let items=data.reviews.filter(r=>match(r)&&(!reviewPending||needsReview(r)));root.append(items.length?table(['Джерело','Кадри','Стан','Ціль / примітка','Дія'],items.map(r=>[source(r.source_id)?.title||'—',r.start+'–'+r.end,verificationTag('reviews',r),[r.target,r.notes].filter(Boolean).join(' · '),(()=>{let a=el('div','links');a.append(button('Редагувати',()=>edit('reviews',r)));if(r.url)a.append(link('Кадр ↗',r.url,'secondary'));return a})()])):empty(reviewPending?'Немає кадрів на перевірку':'Журнал порожній',reviewPending?'Усі поточні діапазони опрацьовано.':'Позначте перший діапазон кадрів.'))}
 }
 function selectField(opts,value,multiple=false){let s=el('select');s.multiple=multiple;for(let [id,label] of opts){let o=el('option','',label);o.value=id;o.selected=multiple?(value||[]).includes(Number(id)):String(value??'')===String(id);s.append(o)}return s}
 function drawAttachments(){let box=$('#attached');if(!box)return;box.replaceChildren();for(let name of attachments){let d=el('div');let a=link(name.endsWith('.pdf')?'PDF':'','/attachments/'+name);if(!name.endsWith('.pdf')){let im=el('img');im.src='/attachments/'+name;im.alt='Скан';a.append(im)}d.append(a,button('Від’єднати',()=>{attachments=attachments.filter(x=>x!==name);drawAttachments()}));box.append(d)}}
