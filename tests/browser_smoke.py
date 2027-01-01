@@ -1,5 +1,5 @@
 """End-to-end browser check; only ephemeral, randomly generated test records."""
-import sys, pathlib, tempfile, subprocess, time, urllib.request, uuid
+import os, sys, pathlib, tempfile, subprocess, time, urllib.request, uuid
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 def main():
@@ -15,7 +15,7 @@ def main():
                 except Exception: time.sleep(.1)
             else: raise RuntimeError('Application did not start')
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(headless=True)
+                browser=pw.chromium.launch(headless=True,channel=os.environ.get("RODOVID_BROWSER_CHANNEL"))
                 page=browser.new_page(viewport={'width':1366,'height':768})
                 errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
                 page.goto(url)
@@ -61,14 +61,31 @@ def main():
                 page.get_by_role('button',name='Усі кадри',exact=True).click()
                 page.get_by_text('4–5',exact=True).wait_for()
                 page.get_by_role('button',name='Редагувати',exact=True).click()
-                page.get_by_label('Стан',exact=True).select_option('recheck')
+                page.locator('#fields select[name=status]').select_option('recheck')
                 page.get_by_role('button',name='Зберегти',exact=True).click()
                 page.get_by_role('button',name='На перевірку: 1',exact=True).click()
                 page.get_by_text('4–5',exact=True).wait_for()
 
                 page.get_by_role('button',name='Дерево',exact=True).click()
                 page.get_by_role('button',name=edited,exact=False).first.click()
+                panel=page.get_by_role('region',name='Картка особи')
+                panel.get_by_role('heading',name=edited,exact=True).wait_for()
+                assert page.locator('.tree-focus').is_visible()
+                assert not page.locator('#editor').is_visible()
+                assert panel.bounding_box()['x']>page.locator('.tree-focus').bounding_box()['x']
+                page.keyboard.press('Escape')
+                assert not panel.is_visible()
+                page.locator('.tree-node').first.click()
+                panel.get_by_role('button',name='Редагувати',exact=True).click()
                 page.get_by_label('Ім’я й прізвище в оригіналі').wait_for()
+                page.get_by_role('button',name='Скасувати',exact=True).click()
+                panel.get_by_role('button',name='Закрити картку особи').click()
+                assert not panel.is_visible()
+                page.set_viewport_size({'width':390,'height':844})
+                page.locator('.tree-node').first.click()
+                panel.wait_for()
+                assert page.locator('.tree-focus').is_visible()
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                 assert not errors,errors
                 browser.close()
         finally:
