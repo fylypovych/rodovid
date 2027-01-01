@@ -1,0 +1,52 @@
+"""End-to-end browser check; only ephemeral, randomly generated test records."""
+import sys, pathlib, tempfile, subprocess, time, urllib.request, uuid
+from playwright.sync_api import sync_playwright
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+def main():
+    with tempfile.TemporaryDirectory() as d:
+        port=18765
+        p=subprocess.Popen([sys.executable,str(ROOT/'app.py'),'--data',d,'--port',str(port)])
+        url=f'http://127.0.0.1:{port}'
+        try:
+            for _ in range(50):
+                try:
+                    urllib.request.urlopen(url+'/api/all',timeout=.3).close()
+                    break
+                except Exception: time.sleep(.1)
+            else: raise RuntimeError('Application did not start')
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch(headless=True)
+                page=browser.new_page(viewport={'width':1366,'height':768})
+                errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+                page.goto(url)
+                page.get_by_role('heading',name='Родинне дерево').wait_for()
+                name=uuid.uuid4().hex; edited=uuid.uuid4().hex
+                page.get_by_role('button',name='+ Особа').click()
+                page.get_by_label('Ім’я й прізвище в оригіналі').fill(name)
+                page.get_by_role('button',name='Зберегти',exact=True).click()
+                page.get_by_role('button',name='Особи',exact=True).click()
+                page.get_by_role('heading',name=name,exact=True).wait_for()
+                page.get_by_role('button',name='Редагувати',exact=True).click()
+                page.get_by_label('Ім’я й прізвище в оригіналі').fill(edited)
+                page.get_by_role('button',name='Зберегти',exact=True).click()
+                page.get_by_role('heading',name=edited,exact=True).wait_for()
+                page.get_by_role('button',name='Книги та джерела',exact=True).click()
+                page.get_by_role('button',name='+ Додати',exact=True).first.click()
+                book=uuid.uuid4().hex
+                page.get_by_label('Назва книги / справи').fill(book)
+                page.get_by_label('Кількість кадрів').fill('10')
+                page.get_by_role('button',name='Зберегти',exact=True).click()
+                page.get_by_role('heading',name=book,exact=True).wait_for()
+                page.get_by_role('button',name='+ Кадри',exact=True).click()
+                page.get_by_label('Перший кадр').fill('4')
+                page.get_by_label('Останній кадр').fill('5')
+                page.get_by_role('button',name='Зберегти',exact=True).click()
+                page.get_by_text('2 / 10 кадрів мають позначку перегляду').wait_for()
+                page.get_by_role('button',name='Дерево',exact=True).click()
+                page.get_by_role('button',name=edited,exact=False).first.click()
+                page.get_by_label('Ім’я й прізвище в оригіналі').wait_for()
+                assert not errors,errors
+                browser.close()
+        finally:
+            p.terminate();p.wait(timeout=10)
+if __name__=='__main__': main()
