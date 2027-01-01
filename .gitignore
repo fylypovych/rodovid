@@ -1,0 +1,9 @@
+/data/
+/*.sqlite*
+/*.zip
+/*.ged
+/*.csv
+/__pycache__/
+/tests/__pycache__/
+*.pyc
+.env
