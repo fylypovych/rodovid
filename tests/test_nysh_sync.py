@@ -41,4 +41,12 @@ class SyncTest(unittest.TestCase):
         self.check();s=Store(self.data);self.assertEqual(len(s.list('evidence')),2);self.assertEqual(len(s.list('reviews')),1);r=s.list('persons')[0];r['birth']='1901';s.put('persons',r,r['id'])
         with self.assertRaises(Conflict):self.check()
         self.assertEqual(read_cards(self.canon)[('persons','I0001')][0]['facts'],o['facts'])
+    def test_tasks_sidecar_only(self):
+        self.check();s=Store(self.data);before=self.p.read_bytes()
+        t=s.put('tasks',{'title':'check','person_id':s.list('persons')[0]['id']})
+        self.check()
+        side=json.loads((self.root/'notes'/'rodovid_sync_records.json').read_text())
+        self.assertEqual(side['records']['tasks'][0]['id'],t['id'])
+        self.assertEqual(self.p.read_bytes(),before)
+        self.assertEqual(self.check()['canonical_writes'],0)
 if __name__=='__main__':unittest.main()

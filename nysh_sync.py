@@ -281,7 +281,7 @@ def _sync(store,root,canon,pending,nysh_python):
         changed+=import_evidence(store,c,state,objects,mapping)
         # Preserve Rodovid-only fields, reviews/evidence/attachments references separately.
         # This is a private read-only snapshot for canonical researchers; not a native citation conversion.
-        extra={'version':1,'mapping':mapping,'records':{k:store.list(k,c) for k in ('reviews','evidence')}}
+        extra={'version':1,'mapping':mapping,'records':{k:store.list(k,c) for k in ('reviews','evidence','tasks')}}
         extra['unmapped_fields']={k:[{'id':r['id'],**{f:r[f] for f in FIELDS[k] if f not in supported(k)}} for r in store.list(k,c)] for k in KINDS}
         side=root/'notes'/'rodovid_sync_records.json'
         old_side=side.read_bytes() if side.exists() else None

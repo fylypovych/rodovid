@@ -7,18 +7,22 @@ import gedcom
 
 ROOT=Path(__file__).resolve().parent
 LIMIT=30*1024*1024
-KINDS=('persons','families','sources','reviews','evidence')
+KINDS=('persons','families','sources','reviews','evidence','tasks')
 FIELDS={
  'persons':('name','raw_name','aliases','sex','birth','birth_place','death','death_place','house','occupation','notes','status'),
  'families':('partner1','partner2','children','marriage','marriage_place','house','notes','status'),
  'sources':('title','repository','reference','dgs','item','url','place','rite','record_type','years','total_frames','notes'),
  'reviews':('source_id','start','end','target','status','notes','url'),
- 'evidence':('source_id','person_id','family_id','frame','locator','url','title','transcription','translation','notes','status','attachments','field')}
+ 'evidence':('source_id','person_id','family_id','frame','locator','url','title','transcription','translation','notes','status','attachments','field'),
+ 'tasks':('title','target','status','priority','person_id','family_id','source_id','review_id','evidence_id','start','end','url','notes','result')}
 REVIEW_STATUS={'unreviewed','reviewed','negative','finding','recheck','unavailable'}
 EVID_STATUS={'confirmed','hypothesis','uncertain','rejected'}
+TASK_STATUS={'todo','in_progress','blocked','completed','cancelled'}
+TASK_PRIORITY={'low','normal','high'}
+TASK_REFS={'person_id':'persons','family_id':'families','source_id':'sources','review_id':'reviews','evidence_id':'evidence'}
 LISTS={'aliases','children','attachments'}
-INTS={'partner1','partner2','person_id','family_id','source_id','start','end','frame','total_frames'}
-REQUIRED={'persons':'name','sources':'title','reviews':'source_id','evidence':'source_id'}
+INTS={'partner1','partner2','person_id','family_id','source_id','start','end','frame','total_frames','review_id','evidence_id'}
+REQUIRED={'persons':'name','sources':'title','reviews':'source_id','evidence':'source_id','tasks':'title'}
 class Problem(Exception):
     def __init__(self,msg,status=400): super().__init__(msg); self.status=status
 def now(): return time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
@@ -112,6 +116,21 @@ class Store:
                 if out[f]: self.get(k,out[f],c)
             if out['status'] not in EVID_STATUS: raise Problem('Виберіть оцінку доказу')
             if not out['title']: raise Problem('Назвіть знахідку')
+        if kind=='tasks':
+            out['status']=out['status'] or 'todo'
+            out['priority']=out['priority'] or 'normal'
+            if out['status'] not in TASK_STATUS: raise Problem('Невідомий стан завдання')
+            if out['priority'] not in TASK_PRIORITY: raise Problem('Невідомий пріоритет')
+            related={key:self.get(collection,out[key],c) for key,collection in TASK_REFS.items() if out[key]}
+            for key in ('review_id','evidence_id'):
+                if key in related:
+                    linked=related[key]['source_id']
+                    if out['source_id'] and out['source_id']!=linked: raise Problem('Джерела завдання та запису не збігаються')
+                    out['source_id']=linked
+            if out['start'] or out['end']:
+                if not out['source_id'] or not out['start'] or not out['end'] or out['start']>out['end']: raise Problem('Для діапазону потрібне джерело та коректні межі кадрів')
+                source=self.get('sources',out['source_id'],c)
+                if source['total_frames'] and out['end']>source['total_frames']: raise Problem('Кадр виходить за межі книги')
         if kind in ('persons','families'):
             if not out['status']: out['status']='uncertain'
             if out['status'] not in EVID_STATUS: raise Problem('Виберіть статус')
@@ -120,6 +139,8 @@ class Store:
                 if r['source_id']==record_id and r['end']>out['total_frames']: raise Problem('Книга вже має журнал із більшим номером кадру')
             for e in self.list('evidence',c):
                 if e['source_id']==record_id and (e['frame'] or 0)>out['total_frames']: raise Problem('Книга вже має знахідку з більшим номером кадру')
+            for t in self.list('tasks',c):
+                if t['source_id']==record_id and (t['end'] or 0)>out['total_frames']: raise Problem('Книга вже має завдання з більшим номером кадру')
         return out
     def put(self,kind,v,i=None,c=None):
         if c is None:
@@ -161,7 +182,7 @@ class Store:
         return {'name':name,'url':'/attachments/'+name}
     def preview(self,data,fmt):
         if not isinstance(data,str): raise Problem('Потрібен текст файлу')
-        if fmt=='gedcom': parsed=gedcom.parse(data); parsed.update(reviews=[],evidence=[])
+        if fmt=='gedcom': parsed=gedcom.parse(data); parsed.update(reviews=[],evidence=[],tasks=[])
         elif fmt=='csv': parsed=read_csv(data)
         else: raise Problem('Підтримуються GEDCOM та CSV')
         current=self.all(); byname= {normalized(p['name']):p['id'] for p in current['persons']}
@@ -177,6 +198,9 @@ class Store:
                 warnings.append('Знахідка посилається на відсутній запис')
         for r in parsed['reviews']:
             if r['source_id'] not in source_refs: warnings.append('Журнал посилається на відсутнє джерело')
+        refsets={'person_id':refs,'family_id':family_refs,'source_id':source_refs,'review_id':{r['xref'] for r in parsed['reviews']},'evidence_id':{e['xref'] for e in parsed['evidence']}}
+        for t in parsed['tasks']:
+            if any(t.get(k) and t[k] not in ids for k,ids in refsets.items()): warnings.append('Завдання посилається на відсутній запис')
         return parsed,{'counts':{k:len(v) for k,v in parsed.items()},'possible_duplicates':duplicates,'warnings':warnings,'digest':hashlib.sha256(data.encode()).hexdigest()}
     def import_data(self,data,fmt,digest,allow_duplicates=False):
         parsed,preview=self.preview(data,fmt)
@@ -201,9 +225,12 @@ class Store:
                 if e['owner'] not in mapping or e['source'] not in source_map: continue
                 self.put('evidence',{'source_id':source_map[e['source']], 'person_id':mapping[e['owner']] if e['owner'] in people else None,'family_id':mapping[e['owner']] if e['owner'] not in people else None,'title':'Імпортоване посилання','locator':e.get('page',''),'notes':e.get('notes',''),'field':e.get('field',''),'status':'uncertain'},c=c)
             for r in parsed['reviews']:
-                self.put('reviews',dict(r,source_id=source_map[r['source_id']]),c=c)
+                mapping[r['xref']]=self.put('reviews',dict(r,source_id=source_map[r['source_id']]),c=c)['id']
             for e in parsed['evidence']:
-                self.put('evidence',dict(e,source_id=source_map[e['source_id']],person_id=mapping.get(e.get('person_id')),family_id=mapping.get(e.get('family_id')),attachments=[]),c=c)
+                mapping[e['xref']]=self.put('evidence',dict(e,source_id=source_map[e['source_id']],person_id=mapping.get(e.get('person_id')),family_id=mapping.get(e.get('family_id')),attachments=[]),c=c)['id']
+            for t in parsed['tasks']:
+                v=dict(t,**{key:(source_map if key=='source_id' else mapping).get(t.get(key)) for key in TASK_REFS})
+                self.put('tasks',v,c=c)
             self.imports.joinpath(digest+'.'+('ged' if fmt=='gedcom' else 'csv')).write_text(data,encoding='utf-8')
             c.execute('INSERT INTO import_log VALUES(?,?,?)',(digest,fmt,now()))
         return preview
@@ -221,11 +248,11 @@ class Store:
                 return out.getvalue()
             finally: tmp.unlink(missing_ok=True)
 
-CSV_FIELDS=['type','id','name','raw_name','aliases','sex','birth','birth_place','death','death_place','house','occupation','notes','status','partner1','partner2','children','marriage','marriage_place','title','reference','dgs','item','url','place','rite','record_type','years','total_frames','source_id','person_id','family_id','frame','locator','transcription','translation','field','start','end','target','repository']
+CSV_FIELDS=['type','id','name','raw_name','aliases','sex','birth','birth_place','death','death_place','house','occupation','notes','status','partner1','partner2','children','marriage','marriage_place','title','reference','dgs','item','url','place','rite','record_type','years','total_frames','source_id','person_id','family_id','frame','locator','transcription','translation','field','start','end','target','repository','priority','review_id','evidence_id','result']
 def export_csv(data):
     stream=io.StringIO(newline=''); w=csv.DictWriter(stream,fieldnames=CSV_FIELDS,extrasaction='ignore'); w.writeheader()
     for k in KINDS:
-        for i in data[k]:
+        for i in data.get(k,[]):
             row=dict(i,type=k)
             for col in ('aliases','children'): row[col]=dumps(row[col]) if col in row else ''
             w.writerow(row)
@@ -233,12 +260,12 @@ def export_csv(data):
 def read_csv(data):
     r=csv.DictReader(io.StringIO(data.lstrip('\ufeff')))
     if not r.fieldnames or 'name' not in r.fieldnames and 'type' not in r.fieldnames: raise Problem('CSV має містити заголовок name або type')
-    parsed={'persons':[],'families':[],'sources':[],'citations':[],'reviews':[],'evidence':[]}
+    parsed={'persons':[],'families':[],'sources':[],'citations':[],'reviews':[],'evidence':[],'tasks':[]}
     evidence=[]; ignored=[]
     for n,row in enumerate(r,1):
         if None in row: raise Problem(f'Зайві стовпці CSV у рядку {n+1}')
         kind=row.get('type') or 'persons'; xref=row.get('id') or 'row'+str(n)
-        if kind not in ('persons','families','sources','evidence','reviews'): raise Problem(f'Невідомий тип CSV: {kind}')
+        if kind not in KINDS: raise Problem(f'Невідомий тип CSV: {kind}')
         v={k:x for k,x in row.items() if k in FIELDS.get(kind,()) and x not in ('',None)}
         for key in LISTS:
             if key in v:
@@ -256,17 +283,26 @@ def read_csv(data):
             if 'total_frames' in v: v['total_frames']=int(v['total_frames'])
             parsed[kind].append(v)
         elif kind=='evidence':
+            v['xref']='E'+xref
             v['source_id']='S'+v.get('source_id','')
             if v.get('person_id'): v['person_id']='I'+v['person_id']
             if v.get('family_id'): v['family_id']='F'+v['family_id']
             if 'frame' in v: v['frame']=int(v['frame'])
             parsed[kind].append(v)
         elif kind=='reviews':
+            v['xref']='R'+xref
             v['source_id']='S'+v.get('source_id','')
             for k in ('start','end'):
                 if k in v: v[k]=int(v[k])
             parsed[kind].append(v)
-    ids=[p['xref'] for k in ('persons','families','sources') for p in parsed[k]]
+        elif kind=='tasks':
+            v['xref']='T'+xref
+            for key,prefix in [('person_id','I'),('family_id','F'),('source_id','S'),('review_id','R'),('evidence_id','E')]:
+                if v.get(key): v[key]=prefix+v[key]
+            for key in ('start','end'):
+                if key in v:v[key]=int(v[key])
+            parsed[kind].append(v)
+    ids=[p['xref'] for k in KINDS for p in parsed[k]]
     if len(set(ids))!=len(ids): raise Problem('Дубльовані ідентифікатори CSV')
     return parsed
 

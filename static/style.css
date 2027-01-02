@@ -89,4 +89,11 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .verification-item{background:#f9faf7;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0;overflow-wrap:anywhere}
 .verification-item h3,.verification-item p{margin-bottom:8px}
 .verification-item .verification-notes{white-space:pre-wrap}
-.verification-item .secondary{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
+.verification-item .secondary{display:inline-block;margin:8px 8px 0 0;text-decoration:none}/* Research tasks reuse the existing cards and status palette. */
+.task-links { margin-top: .5rem; }
+.task-refs button { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.tag.todo,.tag.in_progress {background:#e5effa;color:#214a75;}
+.tag.blocked,.tag.priority-high {background:#fff0d4;color:#844c00;}
+.tag.completed {background:#dcf4e3;color:#235c37;}
+.tag.cancelled,.tag.priority-low {background:#eef0f2;color:#56616d;}
+.tag.priority-normal {background:#e8ebee;color:#404b56;}

@@ -15,7 +15,7 @@ def main():
                 except Exception: time.sleep(.1)
             else: raise RuntimeError('Application did not start')
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(headless=True,channel=os.environ.get("RODOVID_BROWSER_CHANNEL"))
+                browser=pw.chromium.launch(headless=True,channel=os.environ.get("RODOVID_BROWSER_CHANNEL"),executable_path=os.environ.get("RODOVID_BROWSER_EXECUTABLE"))
                 page=browser.new_page(viewport={'width':1366,'height':768})
                 errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
                 page.goto(url)
@@ -65,6 +65,27 @@ def main():
                 page.get_by_role('button',name='Зберегти',exact=True).click()
                 page.get_by_role('button',name='На перевірку: 1',exact=True).click()
                 page.get_by_text('4–5',exact=True).wait_for()
+
+                # Create a task from a specific source, inspect it from the task list,
+                # verify the reverse link, filter and complete it.
+                page.get_by_role('button',name='Книги та джерела',exact=True).click()
+                page.get_by_role('button',name='+ Завдання',exact=True).click()
+                task=uuid.uuid4().hex
+                page.get_by_label('Що перевірити',exact=True).fill(task)
+                page.get_by_label('Перший кадр',exact=True).fill('4')
+                page.get_by_label('Останній кадр',exact=True).fill('5')
+                page.get_by_role('button',name='Зберегти',exact=True).click()
+                page.get_by_role('button',name='Завдання (1)',exact=True).click()
+                page.get_by_role('heading',name=task,exact=True).wait_for()
+                page.get_by_role('button',name='Книги та джерела: '+book,exact=True).click()
+                page.get_by_label('Назва книги / справи').wait_for()
+                page.get_by_role('button',name='Скасувати',exact=True).click()
+                page.get_by_role('button',name='Позначити виконаним',exact=True).click()
+                page.get_by_text('Виконано',exact=True).wait_for()
+                page.get_by_label('Фільтр завдань').select_option('active')
+                page.get_by_role('heading',name='Немає завдань').wait_for()
+                page.get_by_label('Фільтр завдань').select_option('completed')
+                page.get_by_role('heading',name=task,exact=True).wait_for()
 
                 # The default tree is now the main, non-modal stylized chart.
                 page.get_by_role('button',name='Дерево',exact=True).click()
