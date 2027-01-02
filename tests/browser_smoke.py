@@ -81,7 +81,7 @@ def main():
                 page.get_by_label('Назва книги / справи').wait_for()
                 page.get_by_role('button',name='Скасувати',exact=True).click()
                 page.get_by_role('button',name='Позначити виконаним',exact=True).click()
-                page.get_by_text('Виконано',exact=True).wait_for()
+                page.locator('.card .tag.completed').get_by_text('Виконано',exact=True).wait_for()
                 page.get_by_label('Фільтр завдань').select_option('active')
                 page.get_by_role('heading',name='Немає завдань').wait_for()
                 page.get_by_label('Фільтр завдань').select_option('completed')
