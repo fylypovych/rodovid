@@ -307,11 +307,37 @@ def read_csv(data):
     return parsed
 
 class Server(ThreadingHTTPServer): daemon_threads=True
+
+def configure_trees(server, data, config=None):
+    if config is None:
+        server.default_tree='default'
+        server.trees={'default': {'title':'Родовід','store':Store(data)}}
+    else:
+        config=Path(config).resolve()
+        value=json.loads(config.read_text(encoding='utf-8-sig'))
+        entries=value['trees']
+        default=value['default']
+        if not isinstance(entries,dict) or not entries or default not in entries:
+            raise ValueError('Invalid tree registry or default')
+        paths=set(); specs={}
+        for key, entry in entries.items():
+            if not isinstance(key,str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}',key):
+                raise ValueError('Invalid tree key')
+            path=(config.parent/entry['data']).resolve()
+            if path in paths: raise ValueError('Trees must use distinct data directories')
+            paths.add(path)
+            title=entry.get('title',key)
+            if not isinstance(title,str) or not title.strip(): raise ValueError('Invalid tree title')
+            specs[key]=(title,path)
+        server.default_tree=default
+        server.trees={key:{'title':title,'store':Store(path)} for key,(title,path) in specs.items()}
+    server.store=server.trees[server.default_tree]['store']
+
 class Handler(BaseHTTPRequestHandler):
     server_version='Rodovid/0.1'
     def log_message(self,format,*args): pass
     @property
-    def store(self): return self.server.store
+    def store(self): return getattr(self,'request_store',self.server.store)
     def response(self,content,status=200,mime='application/json; charset=utf-8',name=None):
         if not isinstance(content,bytes): content=dumps(content).encode()
         self.send_response(status); self.send_header('Content-Type',mime); self.send_header('Content-Length',len(content))
@@ -332,7 +358,19 @@ class Handler(BaseHTTPRequestHandler):
         except Exception: raise Problem('Некоректний JSON')
     def dispatch(self,method):
         try:
-            self.local(); path=urlsplit(self.path).path; q=parse_qs(urlsplit(self.path).query); parts=path.strip('/').split('/')
+            self.local(); path=urlsplit(self.path).path; q=parse_qs(urlsplit(self.path).query)
+            trees=getattr(self.server,'trees',None)
+            default=getattr(self.server,'default_tree','default')
+            if method=='GET' and path=='/api/trees':
+                return self.response({'default':default,'trees':[{'id':k,'title':v['title']} for k,v in (trees or {'default':{'title':'Родовід'}}).items()]})
+            self.request_store=self.server.store
+            if path.startswith('/tree/'):
+                match=re.fullmatch(r'/tree/([a-z0-9][a-z0-9_-]{0,63})(/.*)?',path)
+                if not match or not trees or match[1] not in trees:
+                    raise Problem('Родовід не знайдено',404)
+                self.request_store=trees[match[1]]['store']
+                path=match[2] or '/'
+            parts=path.strip('/').split('/')
             if method=='GET':
                 if path in ('/','/app.js','/style.css'):
                     filename='index.html' if path=='/' else path[1:]
@@ -370,7 +408,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self): self.dispatch('PUT')
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument('--data',default=str(ROOT/'data')); parser.add_argument('--port',type=int,default=8765)
-    args=parser.parse_args(); server=Server(('127.0.0.1',args.port),Handler); server.store=Store(args.data)
+    parser.add_argument('--trees',help='Local JSON registry of independent tree data directories')
+    args=parser.parse_args(); server=Server(('127.0.0.1',args.port),Handler); configure_trees(server,args.data,args.trees)
     print(f'Родовід: http://127.0.0.1:{args.port}',flush=True)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

@@ -97,3 +97,5 @@ button.metric{position:relative;width:100%;text-align:left;color:var(--ink);font
 .tag.completed {background:#dcf4e3;color:#235c37;}
 .tag.cancelled,.tag.priority-low {background:#eef0f2;color:#56616d;}
 .tag.priority-normal {background:#e8ebee;color:#404b56;}
+
+.tree-switch{display:flex;flex-direction:column;gap:.25rem;min-width:9rem;max-width:16rem}.tree-switch label{font-size:.8rem;font-weight:600}.tree-switch select{width:100%;min-width:0;padding:.45rem .6rem;border-radius:.5rem}
